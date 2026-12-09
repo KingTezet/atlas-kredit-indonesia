@@ -1,6 +1,6 @@
-"""Generator laporan teknis PDF (A4, monokrom) dari snapshot dan fungsi yang sama dengan dashboard.
+"""Generator laporan teknis PDF (A4) dari snapshot dan fungsi yang sama dengan dashboard.
 
-python scripts/build_report.py [--app-url URL] [--repo-url URL]
+python scripts/build_report.py [--app-url URL] [--repo-url URL] [--shot-url URL]
 Butuh Google Chrome (kaleido untuk SVG grafik, Playwright untuk screenshot UI dan cetak PDF).
 Identitas kelompok dibaca dari data/kelompok.json bila ada.
 """
@@ -22,7 +22,7 @@ import plotly.io as pio  # noqa: E402
 from atlas import fmt  # noqa: E402
 from atlas.charts import g1_trend, g2_rank, g4_scatter, g5_waterfall, snapshot_breaks, class_labels  # noqa: E402
 from atlas.data import meta, panel, sources  # noqa: E402
-from atlas.theme import HEAT_GRAYS, INK, INK_2, RULE, SURFACE  # noqa: E402
+from atlas.theme import GREEN, HEAT_COLORS, INK, INK_2, RULE, SURFACE  # noqa: E402
 
 OUT = ROOT / "reports"
 BUILD = OUT / "build"
@@ -44,25 +44,31 @@ def screenshots(url: str) -> dict:
     shots = {}
     with sync_playwright() as pw:
         b = pw.chromium.launch(channel="chrome")
-        pg = b.new_page(viewport={"width": 1440, "height": 900}, device_scale_factor=2,
+        # viewport yang sama dengan referensi desain (1229 × 873 CSS px)
+        pg = b.new_page(viewport={"width": 1229, "height": 873}, device_scale_factor=2,
                         reduced_motion="reduce")
         pg.goto(url, wait_until="networkidle", timeout=120000)
         pg.wait_for_selector("#g5 .js-plotly-plot", timeout=90000)
         pg.wait_for_timeout(2500)
+        pg.screenshot(path=str(BUILD / "ui_fold.png"))
         box = pg.locator(".kpis").bounding_box()
         pg.screenshot(path=str(BUILD / "ui_top.png"),
-                      clip={"x": 0, "y": 0, "width": 1440, "height": box["y"] + box["height"] + 24})
+                      clip={"x": 0, "y": 0, "width": 1229, "height": box["y"] + box["height"] + 20})
+        pg.click(".side-search")
+        pg.wait_for_timeout(500)
+        pb = pg.locator("#pop-sectors").bounding_box()
+        pg.screenshot(path=str(BUILD / "ui_pop.png"),
+                      clip={"x": pb["x"] - 12, "y": pb["y"] - 12, "width": pb["width"] + 24, "height": pb["height"] + 24})
+        pg.keyboard.press("Escape")
         pg.locator("#sec-g3").screenshot(path=str(BUILD / "ui_g3.png"))
         m = b.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True,
                        reduced_motion="reduce")
         m.goto(url, wait_until="networkidle", timeout=120000)
         m.wait_for_selector("#g5 .js-plotly-plot", timeout=90000)
         m.wait_for_timeout(2000)
-        kb = m.locator(".kpis").bounding_box()
-        m.screenshot(path=str(BUILD / "ui_mobile.png"), full_page=True,
-                     clip={"x": 0, "y": 0, "width": 390, "height": kb["y"] + kb["height"] + 16})
+        m.screenshot(path=str(BUILD / "ui_mobile.png"))
         b.close()
-    for k in ("ui_top", "ui_g3", "ui_mobile"):
+    for k in ("ui_fold", "ui_top", "ui_pop", "ui_g3", "ui_mobile"):
         shots[k] = "data:image/png;base64," + base64.b64encode((BUILD / f"{k}.png").read_bytes()).decode()
     return shots
 
@@ -110,7 +116,7 @@ p {{ margin: 0 0 2.2mm; }}
 .lead {{ font-size: 11.5pt; color: {INK}; }}
 .muted {{ color: {INK_2}; }}
 .small {{ font-size: 8.8pt; }}
-.rule {{ border-top: 1.2pt solid {INK}; margin: 3mm 0; }}
+.rule {{ border-top: 1.2pt solid {GREEN}; margin: 3mm 0; }}
 table {{ border-collapse: collapse; width: 100%; font-size: 8.8pt; }}
 th, td {{ border-bottom: 0.5pt solid {RULE}; padding: 1.3mm 1.6mm; text-align: left; vertical-align: top; }}
 th {{ border-bottom: 0.8pt solid {INK}; color: {INK_2}; font-weight: 600; background: {SURFACE}; }}
@@ -118,8 +124,10 @@ td.n, th.n {{ text-align: right; font-variant-numeric: tabular-nums; white-space
 .grid2 {{ display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }}
 .grid3 {{ display: grid; grid-template-columns: 1.3fr 1fr; gap: 6mm; }}
 .box {{ border: 0.6pt solid {RULE}; padding: 3mm 3.5mm; }}
-.box--dark {{ background: {INK}; color: #fff; border-color: {INK}; }}
-.box--dark .muted {{ color: #CFCFCF; }}
+.box--dark {{ background: {GREEN}; color: #fff; border-color: {GREEN}; }}
+.box--dark .muted {{ color: #D5EADF; }}
+.box {{ border-radius: 2.5mm; }}
+img.shot {{ border: 0.5pt solid {RULE}; border-radius: 2mm; }}
 .kpis {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm; margin: 3mm 0; }}
 .kpi .v {{ font-size: 15pt; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; }}
 .kpi .l {{ font-size: 8.3pt; }}
@@ -129,11 +137,11 @@ figure svg {{ width: 100%; height: auto; display: block; }}
 img {{ max-width: 100%; display: block; }}
 .q {{ margin: 0; padding-left: 5mm; }}
 .q li {{ margin-bottom: 1mm; }}
-a {{ color: {INK}; }}
-.find {{ border-left: 2.2pt solid {INK}; padding-left: 3.5mm; margin: 2mm 0 3mm; }}
+a {{ color: {GREEN}; }}
+.find {{ border-left: 2.2pt solid {GREEN}; padding-left: 3.5mm; margin: 2mm 0 3mm; }}
 .find .num {{ font-size: 8.5pt; letter-spacing: .08em; text-transform: uppercase; color: {INK_2}; }}
 .find h2 {{ font-size: 13pt; margin: 0.5mm 0 1.5mm; }}
-.sw {{ display: inline-block; width: 9mm; height: 5mm; border: 0.5pt solid {RULE}; vertical-align: middle; margin-right: 1.5mm; }}
+.sw {{ display: inline-block; width: 9mm; height: 5mm; border: 0.5pt solid {RULE}; border-radius: 1mm; vertical-align: middle; margin-right: 1.5mm; }}
 td:first-child {{ white-space: nowrap; }}
 .legend td {{ border: 0; padding: 0.8mm 1mm; }}
 .anno {{ position: relative; }}
@@ -156,9 +164,9 @@ def arch_svg():
                f'<path d="M0,0 L8,4 L0,8 z" fill="{INK}"/></marker></defs>')
     for i, title, lines in boxes:
         x = i * (bw + gap)
-        fill = INK if i == 2 else "#FFFFFF"
+        fill = GREEN if i == 2 else "#FFFFFF"
         tc = "#FFFFFF" if i == 2 else INK
-        sc = "#CFCFCF" if i == 2 else INK_2
+        sc = "#D5EADF" if i == 2 else INK_2
         out.append(f'<rect x="{x+0.5}" y="10.5" width="{bw}" height="{bh}" fill="{fill}" stroke="{INK}" stroke-width="1"/>')
         out.append(f'<text x="{x+10}" y="30" font-weight="700" fill="{tc}">{e(title)}</text>')
         for k, ln in enumerate(lines):
@@ -167,7 +175,7 @@ def arch_svg():
             out.append(f'<line x1="{x+bw+2}" y1="49" x2="{x+bw+gap-2}" y2="49" stroke="{INK}" stroke-width="1.2" marker-end="url(#a)"/>')
     # cabang ke bawah
     x3 = 3 * (bw + gap)
-    outs = [(W - 2 * (bw + 70) - 24, "app.py · Dash", ["callback → KPI, G1–G5, tabel audit", "assets/: CSS, motion.js, nav.js",
+    outs = [(W - 2 * (bw + 70) - 24, "app.py · Dash", ["callback → KPI, G1–G5, tabel audit", "assets/: CSS, ikon, motion.js, ui.js",
                                          "Flask WSGI app:server → HTTPS"]),
             (W - (bw + 70) - 1, "scripts/build_report.py", ["SVG dari fungsi grafik yang sama", "screenshot UI produksi",
                                                   "→ PDF laporan ini"])]
@@ -184,13 +192,13 @@ def arch_svg():
     return "".join(out)
 
 
-def build(app_url: str, repo_url: str):
+def build(app_url: str, repo_url: str, shot_url: str | None = None):
     BUILD.mkdir(parents=True, exist_ok=True)
     p = panel()
     M = meta()
     src = sources()
     F = findings(p)
-    shots = screenshots(app_url)
+    shots = screenshots(shot_url or app_url)
     pdf_url = f"{repo_url}/raw/main/reports/Laporan_Teknis_Atlas_Kredit.pdf"
     roster_path = ROOT / "data" / "kelompok.json"
     roster = json.loads(roster_path.read_text()) if roster_path.exists() else None
@@ -278,8 +286,9 @@ sektor tumbuh sekaligus rasionya naik: {e(both_txt)}.</div>
 <span class="tok">atlas/theme.py</span>, SQLite read-only, hosting HTTPS Vercel (layanan Flask/WSGI) tanpa login.</p>
 </div>
 </div>
-<figure style="margin-top:3mm"><img src="{shots['ui_top']}" style="border:0.5pt solid {RULE}">
-<figcaption>Gambar 1. Tampilan produksi (1440 px), filter awal: Jan 2023–Des 2024, 17 sektor, metrik rasio.</figcaption></figure>
+<figure style="margin-top:3mm"><img class="shot" src="{shots['ui_top']}">
+<figcaption>Gambar 1. Dashboard pada viewport referensi 1229 × 873 px, filter awal: Jan 2023–Des 2024, 17 sektor,
+metrik rasio. Halaman lengkap pada Gambar 3.</figcaption></figure>
 """
 
     # ---------------- halaman 2: arsitektur + data
@@ -316,55 +325,74 @@ restrukturisasi. Sektor bersaldo sangat kecil (Badan internasional, Rp0,01 trili
 Analisis bersifat deskriptif dan tidak menyatakan sebab ekonomi.</p>
 """
 
-    # ---------------- halaman 3: tema
+    # ---------------- halaman 3–4: tema
     br = snapshot_breaks(p)
     labels = class_labels(br)
     legend_rows = "".join(f"<tr><td><span class='sw' style='background:{g}'></span></td><td class='tok'>{g}</td>"
-                          f"<td>{e(l)}</td></tr>" for g, l in zip(HEAT_GRAYS, labels))
+                          f"<td>{e(l)}</td></tr>" for g, l in zip(HEAT_COLORS, labels))
+    tokens = [("--c-bg", "#FFFFFF", "sidebar, bilah atas, kartu"), ("--c-canvas", "#F7F7F7", "bidang konten, kartu mini"),
+              ("--c-surface", "#F9F9F9", "kaki kartu KPI, kepala tabel, kolom cari"),
+              ("--c-ink", "#1A1A1A", "teks, angka"), ("--c-ink-2", "#6B6B6B", "teks sekunder, sumbu"),
+              ("--c-rule", "#EAEAEA", "garis kartu 1 px, kontrol"),
+              ("--c-green", "#04693E", "kartu KPI utama, tombol utama, pil aktif, garis G1"),
+              ("--c-green-2", "#1A9658", "sorotan gradien kartu hijau"),
+              ("--c-green-bg", "#E6F4EC", "lencana membaik, tag grafik"),
+              ("--c-red", "#D64545", "lencana/status memburuk, seri risiko G4"),
+              ("--c-lav", "#EEEBFE", "kotak ikon kartu KPI putih"),
+              ("menu aktif", "#2E2E2E→#141414", "gradien hitam menu aktif sidebar")]
+    tok_rows = "".join(f"<tr><td><span class='sw' style='background:{v.split('→')[0]}'></span>{e(k)}</td>"
+                       f"<td class='tok'>{e(v)}</td><td>{e(u)}</td></tr>" for k, v, u in tokens)
     p3 = f"""
 <h2>3. Panduan tema kustom</h2>
-<p class="small">Identitas monokrom: semua warna memiliki kanal R = G = B, termasuk hover, fokus, tooltip, dan grafik.
-Token ditetapkan sekali di <span class="tok">atlas/theme.py</span> (template Plotly “atlas”) dan
-<span class="tok">assets/style.css</span> (CSS custom properties). Komposisi mengikuti referensi desain pemilik:
-sidebar kiri dengan merek dan menu, bilah atas berisi lokasi dan aksi, judul besar dengan kontrol di kanan,
-empat kartu KPI sejajar dengan baris kaki, panel grafik lebar + sempit, lalu tabel.</p>
+<p class="small">Tema mengikuti referensi desain pemilik (dashboard fintech hijau) secara 1:1 pada desktop; referensi ini
+menggantikan aturan monokrom, radius 4 px, dan larangan gradien/kapsul pada PRD awal. Warna, ukuran, dan jarak diukur
+langsung dari gambar referensi (1844 × 1310 px = 1229 × 873 CSS px pada 1,5×), lalu dicocokkan lewat screenshot
+berdampingan dan overlay 50% pada viewport yang sama. Token ditetapkan sekali di <span class="tok">atlas/theme.py</span>
+(template Plotly “atlas”) dan <span class="tok">assets/style.css</span> (CSS custom properties).</p>
 <div class="grid2">
 <div>
-<table>
-<tr><th>Token</th><th>Nilai</th><th>Pemakaian</th></tr>
-<tr><td><span class="sw" style="background:#FFFFFF"></span>--c-bg</td><td class="tok">#FFFFFF</td><td>panel, sidebar</td></tr>
-<tr><td><span class="sw" style="background:#F5F5F5"></span>--c-surface</td><td class="tok">#F5F5F5</td><td>kanvas, kepala tabel</td></tr>
-<tr><td><span class="sw" style="background:#161616"></span>--c-ink</td><td class="tok">#161616</td><td>teks, data, fokus, KPI utama</td></tr>
-<tr><td><span class="sw" style="background:#555555"></span>--c-ink-2</td><td class="tok">#555555</td><td>teks sekunder, sumbu</td></tr>
-<tr><td><span class="sw" style="background:#D6D6D6"></span>--c-rule</td><td class="tok">#D6D6D6</td><td>garis tipis, grid</td></tr>
-</table>
-<h3>Tipografi dan hierarki</h3>
-<p class="small">Inter bila tersedia, lalu <span class="tok">system-ui</span>. Judul halaman 36 px (28 px ponsel);
-angka KPI 22–32 px tebal dengan <span class="tok">tabular-nums</span>; judul grafik 20 px berbasis angka aktual;
-isi 15 px; tabel rata kanan untuk angka. Format Indonesia: 1.234,56; satuan Rp triliun, %, “poin persentase”.</p>
-<h3>Komponen</h3>
-<p class="small">Radius 4 px, garis 1 px, tanpa bayangan, gradien, kapsul, atau glow. Pilihan sektor berupa daftar
-checkbox dengan pencarian teks (tanpa chip). Metrik aktif ditandai garis bawah 3 px; menu aktif garis kiri.
-Fokus keyboard memakai outline gelap 2 px. Seri dibedakan bentuk (kotak penuh vs lingkaran kosong) dan label langsung.</p>
+<table><tr><th>Token</th><th>Nilai</th><th>Pemakaian</th></tr>{tok_rows}</table>
 </div>
 <div>
-<h3 style="margin-top:0">Legenda sel heatmap (5 kelas abu-abu solid)</h3>
+<h3 style="margin-top:0">Tata letak (CSS px)</h3>
+<p class="small">Sidebar putih 248 · bilah atas 72 · bidang konten #F7F7F7 dengan sudut kiri atas 16 · tiga kartu KPI
+sejajar tinggi 165 (badan 128 + kaki 37), jarak 22 · baris kedua 40/60 (357 : 559) tinggi 339: ringkasan sektor dengan
+empat kartu mini 2 × 2, dan grafik utama yang langsung terlihat saat dibuka · tabel audit bergaya “aktivitas terbaru” ·
+panel analitik G2–G5 · Metode. Daftar 17 sektor berada di popover “Filter sektor” (⌘/Ctrl K).</p>
+<h3>Tipografi</h3>
+<p class="small">Inter bila tersedia, lalu <span class="tok">system-ui</span>; bobot 400/500. Judul halaman 21 px,
+judul kartu 17 px, angka KPI 25 px, angka grafik utama 30 px, isi 13–14 px. Semua angka memakai
+<span class="tok">tabular-nums</span> dan format Indonesia (1.234,56; Rp triliun; %; pp).</p>
+<h3>Komponen</h3>
+<p class="small">Radius kartu 16 px, kontrol 10 px, pil penuh. Garis 1 px #EAEAEA, tanpa bayangan pada kartu; popover
+berbayang lembut. Ikon garis 1,8 px (gaya lucide) sebagai CSS mask. Lencana perubahan: hijau = membaik
+(kredit naik; saldo/rasio bermasalah turun), merah = memburuk, dengan panah arah. Fokus keyboard: garis hijau 2 px.</p>
+<h3>Legenda sel heatmap G3 (5 kelas hijau)</h3>
 <table class="legend">{legend_rows}<tr><td><span class='sw' style='border:0.6pt dashed #8A8A8A'></span></td><td></td><td>Tidak tersedia</td></tr></table>
 <p class="small muted">Batas kelas = kuantil 20/40/60/80 dari seluruh 612 sel rasio sektor × bulan di snapshot,
-dibulatkan ke 0,25 dan tetap untuk semua filter; ambang berulang digabung.</p>
+dibulatkan ke 0,25 dan tetap untuk semua filter.</p>
+</div>
+</div>
 <h3>Interaksi dan gerak</h3>
-<p class="small">Angka KPI beranimasi 550 ms ease-out dari nilai lama ke nilai baru; animasi lama dibatalkan bila filter
-berubah beruntun, sehingga hasil akhir selalu pilihan terakhir. Angka perantara <span class="tok">aria-hidden</span>;
-pembaca layar menerima nilai akhir lewat region <span class="tok">aria-live</span>. Batang dan titik bertransisi 220 ms.
-Dengan <span class="tok">prefers-reduced-motion</span>, nilai akhir tampil seketika dan transisi grafik nol; mode cetak
-memakai nilai akhir.</p>
+<p class="small">Angka KPI dan angka grafik utama beranimasi ±500 ms ease-out dari angka yang sedang tampil ke nilai terbaru;
+bila filter berubah cepat, animasi lama dibatalkan dan animasi baru berlanjut dari angka yang terlihat (tidak kembali ke 0).
+Lebar angka dicadangkan selama animasi agar tata letak tidak bergeser. Grafik bertransisi 200 ms, popover dan tooltip
+150–250 ms. Angka perantara <span class="tok">aria-hidden</span>; pembaca layar menerima nilai akhir. Dengan
+<span class="tok">prefers-reduced-motion</span> semua nilai tampil seketika dan transisi nol; mode cetak memakai nilai akhir.</p>
+"""
+    p3b = f"""
+<h2 style="margin-bottom:1.5mm">Panduan tema — tampilan</h2>
+<figure><img class="shot" src="{shots['ui_fold']}">
+<figcaption>Gambar 3. Layar pertama pada viewport referensi 1229 × 873 px: sidebar berikon dengan menu aktif hitam,
+header ringkas (periode + Reset), tiga kartu KPI, ringkasan sektor (40%) dan grafik utama (60%), tabel audit.</figcaption></figure>
+<div class="grid3">
+<div>
+<figure><img class="shot" src="{shots['ui_pop']}" style="max-height:56mm; width:auto; margin:0 auto">
+<figcaption>Gambar 4. Popover “Filter sektor”: pencarian, Pilih semua/Kosongkan, 17 kotak centang.</figcaption></figure>
+<figure><img class="shot" src="{shots['ui_g3']}" style="max-height:44mm; width:auto; margin:0 auto"><figcaption>Gambar 5. Panel G3 dengan legenda kelas hijau.</figcaption></figure>
 </div>
-</div>
-<div class="grid3" style="margin-top:2mm">
-<figure><img src="{shots['ui_g3']}" style="border:0.5pt solid {RULE}"><figcaption>Gambar 3. Panel G3 produksi:
-judul berbasis temuan, interpretasi, legenda kelas, baris periode/satuan/sumber.</figcaption></figure>
-<figure><img src="{shots['ui_mobile']}" style="border:0.5pt solid {RULE}; max-height:90mm; margin:0 auto">
-<figcaption>Gambar 4. Ponsel 390 px: KPI dua kolom, kontrol menumpuk.</figcaption></figure>
+<figure><img class="shot" src="{shots['ui_mobile']}" style="max-height:104mm; width:auto; margin:0 auto">
+<figcaption>Gambar 6. Ponsel 390 px: sidebar menjadi menu laci, kartu menumpuk satu kolom.</figcaption></figure>
 </div>
 """
 
@@ -380,7 +408,7 @@ judul berbasis temuan, interpretasi, legenda kelas, baris periode/satuan/sumber.
 {fmt.triliun(t1['C0'])} menjadi {fmt.triliun(t1['C1'])} dan saldo bermasalah turun dari {fmt.triliun(t1['B0'])} menjadi
 {fmt.triliun(t1['B1'])}. Pertumbuhan kredit Des 2024 terhadap Des 2023 {fmt.pct(t1['yoy'], 2, True)}, dengan perubahan rasio
 {fmt.pp(t1['dr_yoy'])}. Penurunan rasio terjadi karena pembilang turun dan penyebut naik sekaligus.</p></div>
-<figure>{g1svg}<figcaption>Gambar 5. G1, metrik Rasio NPL/NPF, filter: Dari Jan 2022, Sampai Des 2024, seluruh 17 sektor.
+<figure>{g1svg}<figcaption>Gambar 7. G1, metrik Rasio NPL/NPF, filter: Dari Jan 2022, Sampai Des 2024, seluruh 17 sektor.
 Satuan %. Sumber: OJK, SPI Tabel 3.1.a.</figcaption></figure>
 <div class="find"><div class="num">Temuan 2 · perbandingan sektor (G4, G2)</div>
 <h2>Hanya {t2['n']} dari {t2['m']} sektor tumbuh sekaligus rasionya naik dalam setahun</h2>
@@ -389,7 +417,7 @@ kenaikan rasionya kecil (paling besar {fmt.pp(max_up, 2, False)}). Perdagangan b
 {fmt.triliun(perd['credit'])} (peringkat saldo ke-{int(perd['rank'])}) dan rasionya {fmt.pct(perd['ratio'])}{', tertinggi di antara sektor bersaldo di atas Rp100 triliun' if perd_top else ''}.
 {n_down} sektor lain tumbuh dengan rasio turun. Badan internasional (saldo {fmt.triliun(bi.credit)})
 berubah {fmt.pct(bi.growth_yoy, 2, True)} dengan rasio {fmt.pp(bi.dratio_yoy)}; nilainya ekstrem karena penyebut sangat kecil.</p></div>
-<figure>{g4svg}<figcaption>Gambar 6. G4, bulan akhir Des 2024 (pembanding Des 2023), seluruh 17 sektor. X: pertumbuhan
+<figure>{g4svg}<figcaption>Gambar 8. G4, bulan akhir Des 2024 (pembanding Des 2023), seluruh 17 sektor. X: pertumbuhan
 kredit YoY (%); Y: perubahan rasio YoY (poin persentase).</figcaption></figure>
 """
 
@@ -410,7 +438,7 @@ kredit YoY (%); Y: perubahan rasio YoY (poin persentase).</figcaption></figure>
 karena porsi kredit bergeser dari sektor berasio tinggi (industri pengolahan, perdagangan, konstruksi) ke sektor berasio
 rendah (pertambangan, transportasi, perantara keuangan). Kedua komponen searah, jadi tidak ada yang mengimbangi.</p></div>
 <div>
-<figure>{g5svg}<figcaption>Gambar 7. G5, filter: Dari Des 2022, Sampai Des 2024, seluruh 17 sektor. Satuan % dan
+<figure>{g5svg}<figcaption>Gambar 9. G5, filter: Dari Des 2022, Sampai Des 2024, seluruh 17 sektor. Satuan % dan
 poin persentase (pp).</figcaption></figure>
 <table><tr><th>Sektor</th><th class="n">w₀ %</th><th class="n">w₁ %</th><th class="n">r₀ %</th><th class="n">r₁ %</th>
 <th class="n">dalam</th><th class="n">komp.</th></tr>{rows}</table>
@@ -434,7 +462,7 @@ semua angka di atas dapat diulang di dashboard dengan filter yang tertera dan di
 <li>Plotly Technologies Inc. <i>Dash</i> dan <i>Plotly Graph Objects</i> (Python). https://dash.plotly.com</li>
 </ol>
 """
-    pages = [page(1, p1), page(2, p2), page(3, p3), page(4, p4), page(5, p5)]
+    pages = [page(1, p1), page(2, p2), page(3, p3), page(4, p3b), page(5, p4), page(6, p5)]
     doc = f"<!DOCTYPE html><html lang='id'><head><meta charset='utf-8'><title>Laporan Teknis Atlas Kredit Indonesia</title><style>{CSS}</style></head><body>{''.join(pages)}</body></html>"
     doc = doc.replace("__TOTAL__", str(len(pages)))
     (BUILD / "laporan.html").write_text(doc)
@@ -460,8 +488,9 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--app-url", default="https://atlas-kredit-indonesia.vercel.app")
     ap.add_argument("--repo-url", default="https://github.com/KingTezet/atlas-kredit-indonesia")
+    ap.add_argument("--shot-url", default=None, help="URL untuk screenshot (default: --app-url)")
     a = ap.parse_args()
-    ov = build(a.app_url.rstrip("/"), a.repo_url.rstrip("/"))
+    ov = build(a.app_url.rstrip("/"), a.repo_url.rstrip("/"), a.shot_url)
     from pypdf import PdfReader
     n = len(PdfReader(str(PDF)).pages)
     print(f"{PDF} · {n} halaman")

@@ -34,7 +34,7 @@ URL lampiran, SHA-256, sheet, dan rujukan sel setiap angka ada di `data/manifest
 | Path | Isi |
 |---|---|
 | `app.py` | Entry Dash, layout, callback, `server` WSGI (`app:server`), `/healthz` |
-| `atlas/theme.py`, `assets/` | Tema Plotly monokrom, token CSS, animasi KPI (`motion.js`), navigasi aktif |
+| `atlas/theme.py`, `assets/` | Tema hijau (template Plotly + token CSS), ikon (`icons.css`, dari `scripts/build_icons.py`), animasi angka (`motion.js`), popover/⌘K/menu (`ui.js`) |
 | `atlas/etl.py`, `atlas/sectors.py` | Parser Tabel 3.1.a (header tahun/bulan, baris NPL, catatan) |
 | `atlas/data.py`, `atlas/metrics.py`, `atlas/charts.py` | Query SQLite read-only, rumus (agregat, YoY, dekomposisi), lima grafik + narasi |
 | `scripts/build_data.py` | ETL: unduh → validasi → `data/atlas.sqlite` + manifest |
@@ -89,5 +89,14 @@ Diuji 2026-12-09 17:12 WIB terhadap https://atlas-kredit-indonesia.vercel.app da
 
 - GET anonim `/`, `/healthz`, `/assets/style.css`, `/_dash-layout` → HTTP 200 (HTTPS).
 - `python -m pytest` → 20/20 lolos (parser, normalisasi angka, rasio berbobot, YoY lintas tahun, nol pembagi, data hilang, dekomposisi 80/20→20/80 = 3,20% → 6,80% dengan komposisi +3,60 pp, angka acuan OJK).
-- `tests/browser_check.py` pada produksi → 32/32 lolos: 4 KPI dan 5 grafik berisi data; metrik, sektor (pencarian, satu, beberapa, kosong + pulihkan), rentang (satu bulan, Jan 2022) mengubah nilai dan judul; reset; perubahan beruntun mengikuti pilihan terakhir; keyboard (skip link, navigasi panah tabel audit); ponsel 390 px tanpa gulir horizontal; reduced motion; tanpa error konsol/callback.
+- `tests/browser_check.py` → 40/40 lolos: 3 kartu KPI + KPI YoY dan 5 grafik berisi data; grafik utama terlihat tanpa gulir pada 1229 × 873; popover Filter sektor/Periode (buka, Escape, Ctrl/⌘K); metrik, sektor (pencarian, satu, beberapa, kosong + pulihkan), rentang (satu bulan, Jan 2022) mengubah nilai dan judul; reset; perubahan beruntun mengikuti pilihan terakhir; animasi angka bertahap tanpa lompat ke 0 dan berformat Indonesia; keyboard (skip link, navigasi panah tabel audit); ponsel 390 px tanpa gulir horizontal + menu laci; reduced motion; tanpa error konsol/callback.
 - Laporan: 5 halaman A4; satu temuan dihitung ulang via SQL langsung terhadap snapshot (2,78% → 2,15%, −0,63 pp) cocok dengan PDF.
+
+## Tampilan
+
+Desain mengikuti referensi pemilik (dashboard fintech hijau) pada viewport 1229 × 873 px; panduan tema ada di laporan PDF halaman 3–4.
+
+| Sebelum | Sesudah |
+| --- | --- |
+| ![Sebelum, desktop](docs/screens/sebelum_desktop.png) | ![Sesudah, desktop](docs/screens/sesudah_desktop.png) |
+| ![Sebelum, ponsel](docs/screens/sebelum_ponsel.png) | ![Sesudah, ponsel](docs/screens/sesudah_ponsel.png) |

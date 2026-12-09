@@ -13,7 +13,7 @@ import plotly.graph_objects as go
 
 from . import fmt
 from .metrics import METRICS, Panel, add_months, month_range
-from .theme import (HEAT_GRAYS, HEAT_TEXT, INK, INK_2, MID, RULE, SURFACE, TRANSITION_MS,
+from .theme import (GREEN, GREEN_SOFT, HEAT_GRAYS, HEAT_TEXT, INK, INK_2, MID, RED, RULE, SURFACE, TRANSITION_MS,
                     WHITE)
 
 SOURCE_NOTE = "Sumber: OJK, Statistik Perbankan Indonesia, Tabel 3.1.a (Bank Umum)."
@@ -62,7 +62,7 @@ def empty_fig(message: str, height: int = 280) -> go.Figure:
 
 
 # ------------------------------------------------------------------ G1
-def g1_trend(p: Panel, sectors, start, end, metric, reduce_motion=False) -> dict:
+def g1_trend(p: Panel, sectors, start, end, metric, reduce_motion=False, height=300, compact=False) -> dict:
     sel = selection_label(p, sectors)
     unit = unit_of(metric)
     series = p.series(sectors, start, end, metric)
@@ -101,26 +101,33 @@ def g1_trend(p: Panel, sectors, start, end, metric, reduce_motion=False) -> dict
         text += " Rasio dihitung berbobot saldo: total saldo bermasalah dibagi total saldo kredit."
 
     hover = [fmt_metric(metric, v.value) for _, v in series]
+    vals_ok = [y for y in ys if y is not None]
+    lo, hi = min(vals_ok), max(vals_ok)
+    pad = (hi - lo) * 0.12 or abs(hi) * 0.05 or 1
+    y0 = 0 if metric != "ratio" else max(0, lo - pad * 2)
     fig = go.Figure(go.Scatter(
-        x=xs, y=ys, mode="lines+markers", connectgaps=False,
-        line=dict(color=INK, width=2.25), marker=dict(size=5, color=INK),
+        x=xs, y=ys, mode="lines", connectgaps=False, fill="tozeroy",
+        fillcolor="rgba(4,105,62,0.09)",  # fillgradient Plotly error saat transisi (e.classed)
+        line=dict(color=GREEN, width=2.5, shape="spline", smoothing=0.5),
         customdata=hover, hovertemplate="%{x}<br><b>%{customdata}</b><extra></extra>",
         name=name))
-    # label langsung pada titik akhir
-    fig.add_annotation(x=xs[-1] if ys[-1] is not None else fmt.month_short(m1),
-                       y=_scale(metric, v1), text=fmt_metric(metric, v1, 2).replace("Rp", "Rp "),
-                       showarrow=False, xanchor="right", yanchor="top", yshift=-10, xshift=-4,
-                       font=dict(size=12, color=INK))
+    # titik akhir disorot (bulatan hijau bertepi putih, seperti titik aktif referensi)
+    if ys[-1] is not None:
+        fig.add_trace(go.Scatter(x=[xs[-1]], y=[ys[-1]], mode="markers", hoverinfo="skip",
+                                 marker=dict(size=11, color=GREEN, line=dict(color="#FFFFFF", width=2.5))))
     ylab = "Rasio NPL/NPF (%)" if metric == "ratio" else f"{name} (Rp triliun)"
     n = len(xs)
     step = 1 if n <= 8 else 3 if n <= 24 else 6
     fig.update_layout(
-        height=300, showlegend=False, transition=_transition(reduce_motion),
+        height=height, showlegend=False, transition=_transition(reduce_motion),
+        hovermode="x",
         xaxis=dict(type="category", tickmode="array", tickvals=xs[::step], ticktext=xs[::step],
-                   title=dict(text="Bulan (posisi akhir bulan)")),
-        yaxis=dict(title=dict(text=ylab), rangemode="tozero" if metric != "ratio" else "normal",
-                   ticksuffix="" ),
-        margin=dict(l=8, r=16, t=16, b=8),
+                   title=dict(text=None if compact else "Bulan (posisi akhir bulan)"),
+                   showspikes=True, spikemode="across", spikesnap="data", spikecolor=GREEN,
+                   spikethickness=1, spikedash="solid", fixedrange=True),
+        yaxis=dict(title=dict(text=None if compact else ylab), range=[y0, hi + pad],
+                   ticksuffix="%" if metric == "ratio" else " T", fixedrange=True, nticks=6),
+        margin=dict(l=4, r=8, t=8, b=4),
     )
     return {"fig": fig, "title": title, "text": text, "unit": unit, "period": period}
 
@@ -163,7 +170,8 @@ def g2_rank(p: Panel, sectors, end, metric, reduce_motion=False, top=8) -> dict:
     else:
         ctx = [f"Rasio {fmt.pct(r)}" for r in shown["ratio"]]
     fig = go.Figure(go.Bar(
-        x=vals, y=list(shown["short"]), orientation="h", marker=dict(color=INK),
+        x=vals, y=list(shown["short"]), orientation="h",
+        marker=dict(color=[GREEN_SOFT] * (len(vals) - 1) + [GREEN], cornerradius=6),
         text=labels, textposition="outside", cliponaxis=False, textfont=dict(size=12, color=INK),
         customdata=np.stack([labels, ctx], axis=-1),
         hovertemplate="%{y}<br><b>%{customdata[0]}</b><br>%{customdata[1]}<extra></extra>"))
@@ -172,8 +180,8 @@ def g2_rank(p: Panel, sectors, end, metric, reduce_motion=False, top=8) -> dict:
         height=max(220, 34 * len(shown) + 70), showlegend=False, bargap=0.35,
         transition=_transition(reduce_motion),
         xaxis=dict(title=dict(text=f"{name} ({unit})"), range=[0, xmax * 1.32], showgrid=True,
-                   gridcolor=RULE, rangemode="tozero", fixedrange=True),
-        yaxis=dict(showgrid=False, linecolor=INK, fixedrange=True, automargin=True),
+                   gridcolor="#EFEFEF", rangemode="tozero", fixedrange=True),
+        yaxis=dict(showgrid=False, fixedrange=True, automargin=True, tickfont=dict(color=INK, size=12)),
         margin=dict(l=8, r=8, t=8, b=8))
     return {"fig": fig, "title": title, "text": text, "unit": unit, "period": period, "table": t}
 
@@ -309,14 +317,14 @@ def g4_scatter(p: Panel, sectors, end, reduce_motion=False) -> dict:
         for col in ("growth_yoy", "dratio_yoy"):
             lab_idx |= {ok[col].idxmax(), ok[col].idxmin()}
     fig = go.Figure()
-    for flag, sym, col, nm in ((True, "square", INK, "Tumbuh & rasio naik"),
-                               (False, "circle-open", INK_2, "Lainnya")):
+    for flag, sym, col, nm in ((True, "square", RED, "Tumbuh & rasio naik"),
+                               (False, "circle", GREEN, "Lainnya")):
         d = ok[q1 == flag]
         if d.empty:
             continue
         fig.add_trace(go.Scatter(
             x=d.growth_yoy, y=d.dratio_yoy, mode="markers+text", name=nm,
-            marker=dict(symbol=sym, size=10, color=col, line=dict(width=1.5, color=col)),
+            marker=dict(symbol=sym, size=10, color=col, opacity=0.85, line=dict(width=1.5, color="#FFFFFF")),
             text=[r.short if i in lab_idx else "" for i, r in d.iterrows()],
             textposition="bottom center", textfont=dict(size=11, color=INK_2), cliponaxis=False,
             customdata=np.stack([d["name"], [fmt.pct(v, 2, True) for v in d.growth_yoy],
@@ -329,8 +337,8 @@ def g4_scatter(p: Panel, sectors, end, reduce_motion=False) -> dict:
         vals = ok.growth_yoy if axis == "x" else ok.dratio_yoy
         lo, hi = (min(0, vals.min()), max(0, vals.max())) if len(vals) else (-1, 1)
         pad = (hi - lo) * 0.12 or 1
-        fig.update_layout(**{f"{axis}axis": dict(range=[lo - pad, hi + pad], zeroline=True, zerolinecolor=INK,
-                                                 zerolinewidth=1.25, showgrid=True, gridcolor=RULE,
+        fig.update_layout(**{f"{axis}axis": dict(range=[lo - pad, hi + pad], zeroline=True, zerolinecolor=INK_2,
+                                                 zerolinewidth=1, showgrid=True, gridcolor="#EFEFEF",
                                                  fixedrange=True)})
     fig.update_layout(
         height=340, transition=_transition(reduce_motion),
@@ -378,8 +386,8 @@ def g5_waterfall(p: Panel, sectors, start, end, reduce_motion=False) -> dict:
         x=xs, y=[R0, wi, mx, R1], measure=["absolute", "relative", "relative", "total"],
         text=texts, textposition="outside", cliponaxis=False, textfont=dict(size=12, color=INK),
         connector=dict(line=dict(color=MID, width=1, dash="dot")),
-        increasing=dict(marker=dict(color=INK)), decreasing=dict(marker=dict(color=MID)),
-        totals=dict(marker=dict(color=INK_2)),
+        increasing=dict(marker=dict(color=RED)), decreasing=dict(marker=dict(color="#7FB89A")),
+        totals=dict(marker=dict(color=GREEN)),
         hovertemplate="%{x}<br><b>%{text}</b><extra></extra>"))
     top = max(R0, R1, R0 + max(wi, 0), R0 + wi + max(mx, 0))
     fig.update_layout(

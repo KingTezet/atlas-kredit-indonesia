@@ -1,16 +1,15 @@
-/* Transisi angka KPI: dari nilai lama ke nilai baru, ease-out ~550 ms.
+/* Transisi angka KPI (Atlas Kredit Indonesia)
+   - Dari angka yang sedang terlihat ke nilai terbaru, ~500 ms ease-out, digit tabular, format Indonesia.
+   - Filter berubah cepat: animasi lama dibatalkan, animasi baru mulai dari angka yang sedang tampil.
    - Angka perantara aria-hidden; pembaca layar membaca span .sr-only (nilai akhir).
-   - prefers-reduced-motion: nilai akhir langsung.
-   - Pembaruan beruntun: animasi lama dibatalkan, hasil akhir = pilihan terakhir. */
+   - prefers-reduced-motion / tab tersembunyi / cetak: nilai akhir langsung. */
 (function () {
-  var last = [null, null, null, null];
-  var cur = [null, null, null, null]; // nilai yang sedang tampil
-  var token = 0;
-  var lastSpecs = null;
-  var DURATION = 550;
+  var DURATION = 500;
+  var cur = {};      // id -> nilai yang sedang tampil
+  var raf = {};      // id -> token animasi
+  var lastSpecs = [];
 
   function fmtID(v, d, sign) {
-    if (v === null || v === undefined || isNaN(v)) return "—";
     var s = Math.abs(v).toFixed(d).split(".");
     var intp = s[0].replace(/\B(?=(\d{3})+(?!\d))/g, ".");
     var out = intp + (d > 0 ? "," + s[1] : "");
@@ -19,61 +18,50 @@
     if (sign && !zero) return "+" + out;
     return out;
   }
-
+  function text(spec, v) { return (spec.pre || "") + fmtID(v, spec.d, spec.sign) + (spec.suf || ""); }
   function reduced() {
     return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
-
-  function paint(i, spec, v) {
-    var el = document.getElementById("kpi" + (i + 1) + "-num");
-    var un = document.getElementById("kpi" + (i + 1) + "-unit");
+  function paint(spec, v) {
+    var el = document.getElementById(spec.id);
     if (!el) return;
-    if (spec === null || spec.v === null || spec.v === undefined) {
-      el.textContent = "Tidak tersedia";
-      cur[i] = null;
-      el.classList.add("num--na");
-      if (un) un.textContent = "";
-      return;
+    if (v === null || v === undefined || isNaN(v)) {
+      el.textContent = "Tidak tersedia"; el.classList.add("num--na"); cur[spec.id] = null; return;
     }
     el.classList.remove("num--na");
-    cur[i] = v;
-    el.textContent = (spec.pre || "") + fmtID(v, spec.d, spec.sign);
-    if (un) un.textContent = spec.unit === "T" ? " triliun" : spec.unit;
+    el.textContent = text(spec, v);
+    cur[spec.id] = v;
   }
-
-  window.atlasAnimate = function (data) {
-    if (!data || !data.values) return;
-    var my = ++token;
-    var specs = data.values;
-    lastSpecs = specs;
-    var start = performance.now();
-    var from = specs.map(function (s, i) {
-      if (!s || s.v === null || s.v === undefined) return null;
-      // kunjungan pertama: masuk dari 0
-      return cur[i] === null ? 0 : cur[i];
-    });
-    var instant = reduced() || data.reduce || document.hidden;
-    specs.forEach(function (s, i) { last[i] = s && s.v !== null && s.v !== undefined ? s.v : null; });
-    if (instant) {
-      specs.forEach(function (s, i) { paint(i, s, s ? s.v : null); });
-      return;
-    }
+  function animate(spec, instant) {
+    var el = document.getElementById(spec.id);
+    if (!el) return;
+    var token = (raf[spec.id] || 0) + 1;
+    raf[spec.id] = token;
+    var to = spec.v;
+    var from = cur[spec.id];
+    if (to === null || to === undefined) { el.style.minWidth = ""; paint(spec, null); return; }
+    if (from === null || from === undefined) from = 0;   // kunjungan pertama: masuk dari 0
+    if (instant || from === to) { el.style.minWidth = ""; paint(spec, to); return; }
+    // cadangkan lebar terpanjang agar tidak ada pergeseran tata letak selama animasi
+    var w = Math.max(text(spec, from).length, text(spec, to).length);
+    el.style.minWidth = w + "ch";
+    var t0 = performance.now();
     function frame(now) {
-      if (my !== token) return; // dibatalkan oleh pembaruan baru
-      var t = Math.min(1, (now - start) / DURATION);
-      var e = 1 - Math.pow(1 - t, 3); // ease-out cubic
-      specs.forEach(function (s, i) {
-        if (!s || s.v === null || s.v === undefined || from[i] === null) { paint(i, s, null); return; }
-        paint(i, s, t >= 1 ? s.v : from[i] + (s.v - from[i]) * e);
-      });
-      if (t < 1) requestAnimationFrame(frame);
+      if (raf[spec.id] !== token) return;
+      var t = Math.min(1, (now - t0) / DURATION);
+      var e = 1 - Math.pow(1 - t, 3);
+      paint(spec, t >= 1 ? to : from + (to - from) * e);
+      if (t < 1) requestAnimationFrame(frame); else el.style.minWidth = "";
     }
     requestAnimationFrame(frame);
+  }
+  window.atlasAnimate = function (data) {
+    if (!data || !data.values) return;
+    lastSpecs = data.values;
+    var instant = reduced() || data.reduce || document.hidden;
+    data.values.forEach(function (s) { animate(s, instant); });
   };
-
-  // Mode cetak: pastikan nilai akhir
   window.addEventListener("beforeprint", function () {
-    token++;
-    if (lastSpecs) lastSpecs.forEach(function (s, i) { paint(i, s, s ? s.v : null); });
+    lastSpecs.forEach(function (s) { raf[s.id] = (raf[s.id] || 0) + 1; paint(s, s.v); });
   });
 })();
