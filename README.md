@@ -82,3 +82,12 @@ build `pip install -r requirements.txt`, start `gunicorn --bind 0.0.0.0:$PORT ap
 Halaman produksi membaca `data/atlas.sqlite` secara read-only dan tidak menghubungi OJK saat dibuka.
 
 Bukti uji: lihat bagian *Verifikasi rilis* di bawah.
+
+## Verifikasi rilis
+
+Diuji 2026-12-09 17:12 WIB terhadap https://atlas-kredit-indonesia.vercel.app dari sesi browser baru tanpa login:
+
+- GET anonim `/`, `/healthz`, `/assets/style.css`, `/_dash-layout` → HTTP 200 (HTTPS).
+- `python -m pytest` → 20/20 lolos (parser, normalisasi angka, rasio berbobot, YoY lintas tahun, nol pembagi, data hilang, dekomposisi 80/20→20/80 = 3,20% → 6,80% dengan komposisi +3,60 pp, angka acuan OJK).
+- `tests/browser_check.py` pada produksi → 32/32 lolos: 4 KPI dan 5 grafik berisi data; metrik, sektor (pencarian, satu, beberapa, kosong + pulihkan), rentang (satu bulan, Jan 2022) mengubah nilai dan judul; reset; perubahan beruntun mengikuti pilihan terakhir; keyboard (skip link, navigasi panah tabel audit); ponsel 390 px tanpa gulir horizontal; reduced motion; tanpa error konsol/callback.
+- Laporan: 5 halaman A4; satu temuan dihitung ulang via SQL langsung terhadap snapshot (2,78% → 2,15%, −0,63 pp) cocok dengan PDF.

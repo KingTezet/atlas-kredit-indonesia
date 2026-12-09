@@ -363,7 +363,7 @@ memakai nilai akhir.</p>
 <div class="grid3" style="margin-top:2mm">
 <figure><img src="{shots['ui_g3']}" style="border:0.5pt solid {RULE}"><figcaption>Gambar 3. Panel G3 produksi:
 judul berbasis temuan, interpretasi, legenda kelas, baris periode/satuan/sumber.</figcaption></figure>
-<figure><img src="{shots['ui_mobile']}" style="border:0.5pt solid {RULE}; max-height:100mm; margin:0 auto">
+<figure><img src="{shots['ui_mobile']}" style="border:0.5pt solid {RULE}; max-height:90mm; margin:0 auto">
 <figcaption>Gambar 4. Ponsel 390 px: KPI dua kolom, kontrol menumpuk.</figcaption></figure>
 </div>
 """
@@ -394,12 +394,12 @@ kredit YoY (%); Y: perubahan rasio YoY (poin persentase).</figcaption></figure>
 """
 
     # ---------------- halaman 5: temuan 3 + refs
-    g5svg = svg(t3["fig"], 470, 380)
+    g5svg = svg(t3["fig"], 800, 240)
     rows = "".join(
         f"<tr><td>{e(r.short)}</td><td class='n'>{fmt.num(r.w0)}</td><td class='n'>{fmt.num(r.w1)}</td>"
         f"<td class='n'>{fmt.num(r.r0)}</td><td class='n'>{fmt.num(r.r1)}</td><td class='n'>{fmt.num(r.within, 3, True)}</td>"
         f"<td class='n'>{fmt.num(r.mix, 3, True)}</td></tr>"
-        for r in d["detail"].sort_values("total").head(6).itertuples())
+        for r in d["detail"].sort_values("total").head(5).itertuples())
     p5 = f"""
 <div class="find"><div class="num">Temuan 3 · komposisi vs dalam sektor (G5)</div>
 <h2>Sekitar {fmt.num(100 * d['within'] / d['delta'], 0)}% penurunan rasio berasal dari perbaikan di dalam sektor</h2>
@@ -409,12 +409,12 @@ kredit YoY (%); Y: perubahan rasio YoY (poin persentase).</figcaption></figure>
 ({fmt.pp(top_within.within, 3)}; rasio {fmt.pct(top_within.r0)} → {fmt.pct(top_within.r1)}). Efek komposisi negatif
 karena porsi kredit bergeser dari sektor berasio tinggi (industri pengolahan, perdagangan, konstruksi) ke sektor berasio
 rendah (pertambangan, transportasi, perantara keuangan). Kedua komponen searah, jadi tidak ada yang mengimbangi.</p></div>
-<div class="grid3">
+<div>
 <figure>{g5svg}<figcaption>Gambar 7. G5, filter: Dari Des 2022, Sampai Des 2024, seluruh 17 sektor. Satuan % dan
 poin persentase (pp).</figcaption></figure>
-<div><table><tr><th>Sektor</th><th class="n">w₀ %</th><th class="n">w₁ %</th><th class="n">r₀ %</th><th class="n">r₁ %</th>
+<table><tr><th>Sektor</th><th class="n">w₀ %</th><th class="n">w₁ %</th><th class="n">r₀ %</th><th class="n">r₁ %</th>
 <th class="n">dalam</th><th class="n">komp.</th></tr>{rows}</table>
-<p class="small muted" style="margin-top:1.5mm">Enam kontribusi total terbesar (pp). Rincian lengkap: G5 → “Rincian per sektor”.</p></div>
+<p class="small muted" style="margin-top:1.5mm">Tabel 2. Lima kontribusi total terbesar (pp). Rincian lengkap: G5 → “Rincian per sektor”.</p>
 </div>
 <p class="small"><b>Batas inferensi.</b> Dekomposisi memisahkan perubahan rasio secara aritmetis; ia tidak menjelaskan
 penyebab (mis. hapus buku, restrukturisasi, atau perubahan kebijakan). Hasil bergantung pada rentang dan sektor terpilih;
