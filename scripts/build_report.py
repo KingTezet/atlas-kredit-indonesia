@@ -204,6 +204,7 @@ def build(app_url: str, repo_url: str, shot_url: str | None = None):
     roster = json.loads(roster_path.read_text()) if roster_path.exists() else None
     today = dt.datetime.now(dt.timezone(dt.timedelta(hours=7))).strftime("%d-%m-%Y")
 
+    logo = "data:image/svg+xml;base64," + base64.b64encode((ROOT / "assets" / "logo.svg").read_bytes()).decode()
     t1, t2, t3 = F["t1"], F["t2"], F["t3"]
     d = t3["d"]
     det = d["detail"].sort_values("within")
@@ -247,7 +248,8 @@ def build(app_url: str, repo_url: str, shot_url: str | None = None):
     # ---------------- halaman 1
     p1 = f"""
 <div class="kicker">Laporan teknis · Visualisasi Data dan Informasi · Tema 4: Perbankan</div>
-<h1>Atlas Kredit Indonesia</h1>
+<div style="display:flex;align-items:center;gap:4mm"><img src="{logo}" style="width:14mm;height:14mm">
+<h1 style="margin:0">Atlas Kredit Indonesia</h1></div>
 <p class="lead">Kredit/pembiayaan dan kredit bermasalah (<i>non-performing loan</i>, NPL / <i>non-performing financing</i>, NPF)
 bank umum menurut lapangan usaha, Januari 2022–Desember 2024.</p>
 <p class="small muted">{ident}</p>
@@ -363,8 +365,9 @@ panel analitik G2–G5 · Metode. Daftar 17 sektor berada di popover “Filter s
 <p class="small">Inter bila tersedia, lalu <span class="tok">system-ui</span>; bobot 400/500. Judul halaman 21 px,
 judul kartu 17 px, angka KPI 25 px, angka grafik utama 30 px, isi 13–14 px. Semua angka memakai
 <span class="tok">tabular-nums</span> dan format Indonesia (1.234,56; Rp triliun; %; pp).</p>
-<h3>Komponen</h3>
-<p class="small">Radius kartu 16 px, kontrol 10 px, pil penuh. Garis 1 px #EAEAEA, tanpa bayangan pada kartu; popover
+<h3>Logo dan komponen</h3>
+<p class="small">Logo <span class="tok">assets/logo.svg</span>: huruf A (Atlas) putih dengan palang hijau muda dan titik
+data, di atas ubin hijau bergradien; dipakai di sidebar, favicon, dan sampul laporan. Radius kartu 16 px, kontrol 10 px, pil penuh. Garis 1 px #EAEAEA, tanpa bayangan pada kartu; popover
 berbayang lembut. Ikon garis 1,8 px (gaya lucide) sebagai CSS mask. Lencana perubahan: hijau = membaik
 (kredit naik; saldo/rasio bermasalah turun), merah = memburuk, dengan panah arah. Fokus keyboard: garis hijau 2 px.</p>
 <h3>Legenda sel heatmap G3 (5 kelas hijau)</h3>
@@ -376,8 +379,8 @@ dibulatkan ke 0,25 dan tetap untuk semua filter.</p>
 <h3>Interaksi dan gerak</h3>
 <p class="small">Angka KPI dan angka grafik utama beranimasi ±500 ms ease-out dari angka yang sedang tampil ke nilai terbaru;
 bila filter berubah cepat, animasi lama dibatalkan dan animasi baru berlanjut dari angka yang terlihat (tidak kembali ke 0).
-Lebar angka dicadangkan selama animasi agar tata letak tidak bergeser. Grafik bertransisi 200 ms, popover dan tooltip
-150–250 ms. Angka perantara <span class="tok">aria-hidden</span>; pembaca layar menerima nilai akhir. Dengan
+Lebar angka dicadangkan selama animasi agar tata letak tidak bergeser. Grafik memudar halus 200 ms selama data dimuat (tanpa
+morph data yang bisa patah), popover dan tooltip 150–250 ms. Teks panjang tiap grafik dilipat di “Cara membaca”. Angka perantara <span class="tok">aria-hidden</span>; pembaca layar menerima nilai akhir. Dengan
 <span class="tok">prefers-reduced-motion</span> semua nilai tampil seketika dan transisi nol; mode cetak memakai nilai akhir.</p>
 """
     p3b = f"""

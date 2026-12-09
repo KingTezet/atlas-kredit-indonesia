@@ -13,7 +13,7 @@ import plotly.graph_objects as go
 
 from . import fmt
 from .metrics import METRICS, Panel, add_months, month_range
-from .theme import (GREEN, GREEN_SOFT, HEAT_GRAYS, HEAT_TEXT, INK, INK_2, MID, RED, RULE, SURFACE, TRANSITION_MS,
+from .theme import (GREEN, GREEN_SOFT, HEAT_GRAYS, HEAT_TEXT, INK, INK_2, MID, RED, RULE, SURFACE, 
                     WHITE)
 
 SOURCE_NOTE = "Sumber: OJK, Statistik Perbankan Indonesia, Tabel 3.1.a (Bank Umum)."
@@ -50,7 +50,9 @@ def _scale(metric: str, v):
 
 
 def _transition(reduce_motion: bool) -> dict:
-    return dict(duration=0 if reduce_motion else TRANSITION_MS, easing="cubic-out")
+    # Transisi data Plotly dimatikan: morph garis/waterfall/heatmap antar jumlah titik berbeda tampak patah.
+    # Kehalusan diberikan CSS (fade 200 ms saat callback berjalan), lihat assets/style.css.
+    return dict(duration=0)
 
 
 def empty_fig(message: str, height: int = 280) -> go.Figure:

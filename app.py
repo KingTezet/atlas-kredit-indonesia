@@ -35,6 +35,9 @@ dash_app = Dash(__name__, title="Atlas Kredit Indonesia", update_title=None,
                 meta_tags=[{"name": "viewport", "content": "width=device-width, initial-scale=1"},
                            {"name": "description", "content": "Kredit dan pembiayaan bermasalah bank umum "
                             "menurut lapangan usaha, Januari 2022–Desember 2024. Data OJK."}])
+dash_app.index_string = dash_app.index_string.replace(
+    "{%favicon%}", "{%favicon%}<link rel=\"icon\" type=\"image/svg+xml\" href=\"/assets/logo.svg\">"
+    "<link rel=\"apple-touch-icon\" href=\"/assets/apple-touch-icon.png\"><meta name=\"theme-color\" content=\"#04693E\">")
 server = dash_app.server
 app = server  # WSGI Flask; gunicorn app:server dan deteksi Flask Vercel
 
@@ -65,7 +68,7 @@ def nav_item(icon, label, href, badge=None, active=False, **kw):
 sidebar = html.Aside(className="side", id="side", children=[
     html.Div(className="side__brand", children=[
         html.A(className="brand", href="#ringkasan", children=[
-            html.Span(ic("logo"), className="brand__mark"),
+            html.Img(src=dash_app.get_asset_url("logo.svg"), className="brand__mark", alt="", width=39, height=39),
             html.Span("Atlas Kredit", className="brand__name")]),
         html.Button(ic("x"), className="side__close", id="side-close", type="button",
                     **{"aria-label": "Tutup menu"}),
@@ -239,15 +242,20 @@ def num_cols(cols):
     return [{"if": {"column_id": c}, "textAlign": "right", "fontVariantNumeric": "tabular-nums"} for c in cols]
 
 
-def panel_box(gid: str, question: str, graph_id: str, extra=None, cls=""):
+def panel_box(gid: str, name: str, question: str, graph_id: str, extra=None, cls=""):
+    """Kartu grafik ringkas: label + judul temuan + grafik; penjelasan panjang dilipat di "Cara membaca"."""
     return html.Section(className=f"card chart {cls}", id=f"sec-{gid.lower()}",
                         **{"aria-labelledby": f"{gid}-title"}, children=[
-        html.Div(className="chart__eyebrow", children=[html.Span(gid, className="tag"), html.Span(question)]),
+        html.Div(className="chart__eyebrow", children=[html.Span(gid, className="tag"), html.Span(name)]),
         html.H3(id=f"{gid}-title", className="chart__title"),
-        html.P(id=f"{gid}-text", className="chart__text"),
         html.Div(className="chart__plot", children=dcc.Graph(id=graph_id, config=GRAPH_CFG, className="graph")),
         *(extra or []),
-        html.P(id=f"{gid}-meta", className="chart__meta"),
+        html.Details(className="explain", children=[
+            html.Summary([ic("help"), "Cara membaca"]),
+            html.P(question, className="explain__q"),
+            html.P(id=f"{gid}-text", className="explain__text"),
+            html.P(id=f"{gid}-meta", className="explain__meta"),
+        ]),
     ])
 
 
@@ -336,29 +344,27 @@ audit = html.Section(className="card audit", id="audit", **{"aria-labelledby": "
                         title="Unduh tabel audit sebagai CSV", **{"data-export": "audit-table"}),
         ]),
     ]),
-    dash_table.DataTable(id="audit-table", page_size=12, sort_action="native",
+    dash_table.DataTable(id="audit-table", page_size=8, sort_action="native",
                          export_format="csv", export_headers="display", **table_style()),
-    html.P("Kolom Sumber = edisi OJK · sel kredit/NPL; t−12 = bulan yang sama setahun sebelumnya. Status membandingkan rasio "
-           "dengan bulan yang sama setahun sebelumnya. Tab masuk ke tabel, tombol panah berpindah sel.",
-           className="card__sub audit__note"),
 ])
 
 analytics = html.Div(className="analytics", id="perbandingan", children=[
     html.Div(className="section-head", children=[
         html.H2("Analitik sektor", className="section-title"),
-        html.P("Rentang dan pilihan sektor sama dengan ringkasan di atas.", className="card__sub")]),
+        html.P("Rentang dan sektor mengikuti filter di atas. Klik “Cara membaca” di tiap grafik untuk penjelasan.",
+               className="card__sub")]),
     html.Div(className="grid2", children=[
-        panel_box("G2", "Lapangan usaha mana tertinggi pada bulan akhir?", "g2", extra=[
+        panel_box("G2", "Peringkat sektor", "Lapangan usaha mana tertinggi pada bulan akhir?", "g2", extra=[
             html.Details(className="more", children=[
                 html.Summary("Tabel lengkap peringkat"),
                 dash_table.DataTable(id="g2-table", page_size=20, **table_style()),
             ])]),
-        panel_box("G4", "Sektor mana tumbuh sekaligus mengalami kenaikan rasio?", "g4"),
+        panel_box("G4", "Tumbuh vs rasio", "Sektor mana tumbuh sekaligus mengalami kenaikan rasio?", "g4"),
     ]),
-    panel_box("G3", "Pada bulan dan sektor mana tekanan kredit paling terlihat?", "g3",
+    panel_box("G3", "Peta rasio per bulan", "Pada bulan dan sektor mana tekanan kredit paling terlihat?", "g3",
               extra=[html.Div(id="g3-legend", className="legend", role="list",
                               **{"aria-label": "Legenda kelas rasio"})], cls="chart--full"),
-    panel_box("G5", "Seberapa besar efek dalam sektor dibanding efek komposisi?", "g5", cls="chart--full", extra=[
+    panel_box("G5", "Dekomposisi perubahan rasio", "Seberapa besar efek dalam sektor dibanding efek komposisi?", "g5", cls="chart--full", extra=[
         html.Details(className="more", children=[
             html.Summary("Rincian per sektor (bobot, rasio, kontribusi)"),
             dash_table.DataTable(id="g5-table", page_size=20, sort_action="native", **table_style()),
@@ -367,34 +373,50 @@ analytics = html.Div(className="analytics", id="perbandingan", children=[
 
 method = html.Section(className="card method", id="metode", **{"aria-labelledby": "metode-title"}, children=[
     html.H2("Metode & sumber", id="metode-title", className="card__title card__title--lg"),
-    html.P(["Kredit/pembiayaan dan kredit bermasalah (", html.I("non-performing loan"), ", NPL / ",
-            html.I("non-performing financing"), ", NPF) bank umum kepada pihak ketiga bukan bank menurut "
-            "lapangan usaha (Tabel 3.1.a, Statistik Perbankan Indonesia, OJK)."], className="method__lead"),
-    html.Ul(className="method__list", children=[
-        html.Li("Cakupan: bank umum, pihak ketiga bukan bank, kelompok penerima kredit lapangan usaha. Kredit "
-                "rumah tangga dan bukan lapangan usaha lainnya berada di luar penyebut. “Seluruh lapangan usaha” "
-                "= 17 sektor panel."),
-        html.Li("Sektor 18 “Kegiatan yang belum jelas batasannya” bersaldo nol sepanjang 2022–2024 sehingga "
-                "rasionya tidak terdefinisi dan tidak dapat dipilih."),
-        html.Li("Rasio NPL/NPF = 100 × Σ saldo bermasalah / Σ saldo kredit (berbobot saldo). Pertumbuhan YoY "
-                "membandingkan bulan kalender yang sama setahun sebelumnya; pembanding 2021 diambil dari edisi "
-                "Desember 2021 walau di luar rentang layar."),
-        html.Li("Dekomposisi G5 (titik tengah): efek dalam sektor = Σ ½(w₀+w₁)(r₁−r₀); efek komposisi = "
-                "Σ ½(r₀+r₁)(w₁−w₀); jumlah keduanya = R₁−R₀ dalam poin persentase (pp)."),
-        html.Li(f"Bulan tumpang tindih antaredisi memakai edisi paling mutakhir. {META['overlaps_checked']} "
-                f"observasi tumpang tindih diperiksa; {META['revised_overlaps']} berbeda. Sel hilang dalam panel: "
-                f"{META['missing_rows']}."),
-        html.Li(f"Satuan sumber Rp miliar, ditampilkan Rp triliun (÷ 1.000; “T” = triliun). Snapshot SQLite "
-                f"{META['snapshot_hash'][:16]}…, data terakhir {fmt.month_long(LAST)}."),
-        html.Li("Lencana pada kartu KPI membandingkan bulan akhir dengan bulan yang sama setahun sebelumnya. "
-                "Hijau = membaik (kredit naik; saldo atau rasio bermasalah turun), merah = memburuk."),
+    html.P(["Data: kredit dan kredit bermasalah (NPL/NPF) bank umum menurut lapangan usaha, OJK Statistik Perbankan "
+            "Indonesia Tabel 3.1.a, Jan 2022–Des 2024."], className="method__lead"),
+    html.Div(className="defs", children=[
+        html.Div(className="def", children=[html.P("Rasio NPL/NPF", className="def__k"),
+                                            html.P("Σ saldo bermasalah ÷ Σ saldo kredit × 100", className="def__v")]),
+        html.Div(className="def", children=[html.P("Pertumbuhan YoY", className="def__k"),
+                                            html.P("Dibanding bulan yang sama setahun sebelumnya", className="def__v")]),
+        html.Div(className="def", children=[html.P("Dekomposisi (G5)", className="def__k"),
+                                            html.P("Perubahan rasio = efek dalam sektor + efek komposisi", className="def__v")]),
+        html.Div(className="def", children=[html.P("Warna lencana", className="def__k"),
+                                            html.P("Hijau = membaik, merah = memburuk", className="def__v")]),
     ]),
-    html.H3("Sumber resmi", className="method__h"),
-    html.Ul(SOURCE_ITEMS, className="method__list"),
-    html.P(["Kode, ETL, dan laporan: ", html.A(REPO_URL, href=REPO_URL, target="_blank", rel="noopener"),
-            ". Laporan teknis: ", html.A("PDF", href=REPORT_URL, target="_blank", rel="noopener"), ". ",
-            SOURCE_NOTE, " Data deskriptif; tidak menyatakan sebab ekonomi. Proyek kelompok Visualisasi Data dan "
-            "Informasi, Universitas Sebelas April."], className="card__sub"),
+    html.Details(className="explain", children=[
+        html.Summary([ic("book"), "Catatan data lengkap"]),
+        html.Ul(className="method__list", children=[
+            html.Li("Cakupan: bank umum, pihak ketiga bukan bank, kelompok penerima kredit lapangan usaha. Kredit "
+                    "rumah tangga dan bukan lapangan usaha lainnya berada di luar penyebut. “Seluruh lapangan usaha” "
+                    "= 17 sektor panel."),
+            html.Li("Sektor 18 “Kegiatan yang belum jelas batasannya” bersaldo nol sepanjang 2022–2024 sehingga "
+                    "rasionya tidak terdefinisi dan tidak dapat dipilih."),
+            html.Li("Rasio NPL/NPF = 100 × Σ saldo bermasalah / Σ saldo kredit (berbobot saldo). Pertumbuhan YoY "
+                    "membandingkan bulan kalender yang sama setahun sebelumnya; pembanding 2021 diambil dari edisi "
+                    "Desember 2021 walau di luar rentang layar."),
+            html.Li("Dekomposisi G5 (titik tengah): efek dalam sektor = Σ ½(w₀+w₁)(r₁−r₀); efek komposisi = "
+                    "Σ ½(r₀+r₁)(w₁−w₀); jumlah keduanya = R₁−R₀ dalam poin persentase (pp)."),
+            html.Li(f"Bulan tumpang tindih antaredisi memakai edisi paling mutakhir. {META['overlaps_checked']} "
+                    f"observasi tumpang tindih diperiksa; {META['revised_overlaps']} berbeda. Sel hilang dalam panel: "
+                    f"{META['missing_rows']}."),
+            html.Li(f"Satuan sumber Rp miliar, ditampilkan Rp triliun (÷ 1.000; “T” = triliun). Snapshot SQLite "
+                    f"{META['snapshot_hash'][:16]}…, data terakhir {fmt.month_long(LAST)}."),
+            html.Li("Tabel audit: kolom Sumber = edisi OJK · sel kredit/NPL; “t−12” = bulan yang sama setahun "
+                    "sebelumnya; Status membandingkan rasio dengan t−12. Tab masuk ke tabel, tombol panah berpindah sel."),
+            html.Li("Lencana pada kartu KPI membandingkan bulan akhir dengan bulan yang sama setahun sebelumnya. "
+                    "Hijau = membaik (kredit naik; saldo atau rasio bermasalah turun), merah = memburuk."),
+        ]),
+    ]),
+    html.Details(className="explain", children=[
+        html.Summary([ic("database"), "Sumber resmi (4 edisi OJK)"]),
+        html.Ul(SOURCE_ITEMS, className="method__list"),
+    ]),
+    html.P(["Kode, ETL, dan laporan: ", html.A("GitHub", href=REPO_URL, target="_blank", rel="noopener"),
+            " · ", html.A("Laporan PDF", href=REPORT_URL, target="_blank", rel="noopener"),
+            ". Data deskriptif; tidak menyatakan sebab ekonomi. Proyek kelompok Visualisasi Data dan Informasi, "
+            "Universitas Sebelas April."], className="card__sub method__foot"),
 ])
 
 main = html.Main(className="main", id="main", children=[
@@ -595,7 +617,7 @@ def update(m_from, m_to, sectors, metric, motion):
     period = (f"{fmt.month_short(m_from)} – {fmt.month_short(m_to)}" if m_from != m_to
               else fmt.month_short(m_to))
     sel = selection_label(P, s) if s else "tanpa sektor"
-    scope = f"Kredit & NPL/NPF bank umum · {sel} · data OJK s.d. {fmt.month_long(LAST)}"
+    scope = f"Bank umum · {sel} · data OJK s.d. {fmt.month_short(LAST)}"
     prev = add_months(m_to, -12)
     if not s:
         blank = {"data": [], "layout": {"xaxis": {"visible": False}, "yaxis": {"visible": False}, "height": 200,
@@ -630,15 +652,15 @@ def update(m_from, m_to, sectors, metric, motion):
     ok = t[t.growth_yoy.notna() & t.dratio_yoy.notna()]
     n_both = int(((ok.growth_yoy > 0) & (ok.dratio_yoy > 0)).sum())
     minis = [
-        (fmt.pct(g.value, 2, True) if g.ok else "Tidak tersedia", f"Saldo kredit vs {fmt.month_short(prev)}",
+        (fmt.pct(g.value, 2, True) if g.ok else "Tidak tersedia", f"vs {fmt.month_short(prev)}",
          (("Naik" if g.value > 0 else "Turun") if g.ok else (g.reason or "")),
          ("mini__st " + ("is-good" if g.value > 0 else "is-bad")) if g.ok else "mini__st"),
-        (fmt.pp_short(dr.value) if dr.ok else "Tidak tersedia", f"Rasio vs {fmt.month_short(prev)}",
+        (fmt.pp_short(dr.value) if dr.ok else "Tidak tersedia", f"vs {fmt.month_short(prev)}",
          (("Membaik" if dr.value < 0 else "Memburuk" if dr.value > 0 else "Tetap") if dr.ok else (dr.reason or "")),
          ("mini__st " + ("is-good" if dr.value <= 0 else "is-bad")) if dr.ok else "mini__st"),
         (fmt.pct(lead["ratio"]) if lead is not None else "—", lead["short"] if lead is not None else "",
-         f"Saldo {fmt.triliun(lead['credit'])}" if lead is not None else "", "mini__st is-muted"),
-        (f"{n_both} dari {len(ok)}", "kredit tumbuh & rasio naik",
+         "Saldo kecil" if lead is not None and lead["credit"] < 1000 else "", "mini__st is-muted"),
+        (f"{n_both} dari {len(ok)}", "sektor",
          "Perlu dicermati" if n_both else "Tidak ada", "mini__st " + ("is-bad" if n_both else "is-good")),
     ]
     mini_out = [x for m in minis for x in m[:3]]

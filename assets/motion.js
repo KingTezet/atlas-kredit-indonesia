@@ -4,7 +4,7 @@
    - Angka perantara aria-hidden; pembaca layar membaca span .sr-only (nilai akhir).
    - prefers-reduced-motion / tab tersembunyi / cetak: nilai akhir langsung. */
 (function () {
-  var DURATION = 500;
+  var DURATION = 500;  // ±500 ms
   var cur = {};      // id -> nilai yang sedang tampil
   var raf = {};      // id -> token animasi
   var lastSpecs = [];
@@ -42,16 +42,31 @@
     if (to === null || to === undefined) { el.style.minWidth = ""; paint(spec, null); return; }
     if (from === null || from === undefined) from = 0;   // kunjungan pertama: masuk dari 0
     if (instant || from === to) { el.style.minWidth = ""; paint(spec, to); return; }
-    // cadangkan lebar terpanjang agar tidak ada pergeseran tata letak selama animasi
-    var w = Math.max(text(spec, from).length, text(spec, to).length);
-    el.style.minWidth = w + "ch";
-    var t0 = performance.now();
+    // Cadangkan lebar (px) teks terpanjang di antara nilai yang terlihat dan nilai akhir, supaya lencana
+    // di sebelah angka tidak bergoyang. Lebar diukur, bukan ditebak dengan "ch".
+    // lebar yang sedang terlihat (termasuk cadangan animasi sebelumnya bila filter diganti cepat)
+    var wFrom = el.getBoundingClientRect().width;
+    el.style.transition = "";
+    el.style.minWidth = "";
+    paint(spec, to);
+    var wTo = el.getBoundingClientRect().width;
+    paint(spec, from);
+    el.style.minWidth = Math.ceil(Math.max(wFrom, wTo)) + "px";
+    var t0 = null;
     function frame(now) {
       if (raf[spec.id] !== token) return;
+      if (t0 === null) t0 = now;            // mulai dari frame pertama: tidak ada lompatan awal
       var t = Math.min(1, (now - t0) / DURATION);
-      var e = 1 - Math.pow(1 - t, 3);
+      var e = 1 - Math.pow(1 - t, 3);       // ease-out cubic
       paint(spec, t >= 1 ? to : from + (to - from) * e);
-      if (t < 1) requestAnimationFrame(frame); else el.style.minWidth = "";
+      if (t < 1) requestAnimationFrame(frame);
+      else {
+        // lepas cadangan lebar secara halus
+        el.style.transition = "min-width .2s cubic-bezier(.2,.8,.2,1)";
+        void el.offsetWidth;                // paksa reflow agar transisi min-width benar-benar berjalan
+        el.style.minWidth = Math.ceil(wTo) + "px";
+        setTimeout(function () { if (raf[spec.id] === token) { el.style.transition = ""; el.style.minWidth = ""; } }, 220);
+      }
     }
     requestAnimationFrame(frame);
   }

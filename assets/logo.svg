@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" role="img" aria-label="Atlas Kredit">
+  <defs>
+    <linearGradient id="ak-g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#24A867"/>
+      <stop offset=".55" stop-color="#0B7A49"/>
+      <stop offset="1" stop-color="#04693E"/>
+    </linearGradient>
+  </defs>
+  <rect width="40" height="40" rx="10" fill="url(#ak-g)"/>
+  <path d="M10.5 30.5 19 11.5l8.5 19" fill="none" stroke="#FFFFFF" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M14.2 24.2h9.6" fill="none" stroke="#9EE2BE" stroke-width="3.2" stroke-linecap="round"/>
+  <circle cx="30" cy="10.5" r="3" fill="#9EE2BE"/>
+</svg>
