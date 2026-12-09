@@ -8,3 +8,4 @@ data/raw/
 reports/shots/
 reports/build/
 *.log
+.vercel

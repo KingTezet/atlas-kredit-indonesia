@@ -1,5 +1,12 @@
 /* Tandai tautan navigasi aktif sesuai bagian yang sedang terlihat (garis kiri/bawah). */
 (function () {
+  // Ponsel: daftar sektor dilipat agar ringkasan langsung terlihat
+  function collapseOnMobile() {
+    var d = document.querySelector(".side__filter");
+    if (!d) return setTimeout(collapseOnMobile, 200);
+    if (window.matchMedia("(max-width: 960px)").matches) d.removeAttribute("open");
+  }
+  collapseOnMobile();
   function init() {
     var links = Array.prototype.slice.call(document.querySelectorAll(".nav__link"));
     if (!links.length || !("IntersectionObserver" in window)) { return setTimeout(init, 400); }

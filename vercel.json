@@ -1,10 +1,14 @@
 {
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "functions": {
-    "api/index.py": {
-      "includeFiles": "{app.py,atlas/**,assets/**,data/atlas.sqlite,data/manifest.json}",
-      "maxDuration": 30
+  "services": {
+    "atlas-kredit-indonesia": {
+      "root": ".",
+      "entrypoint": "app.py"
     }
   },
-  "rewrites": [{ "source": "/(.*)", "destination": "/api/index" }]
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": { "type": "service", "service": "atlas-kredit-indonesia" }
+    }
+  ]
 }

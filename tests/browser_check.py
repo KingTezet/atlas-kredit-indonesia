@@ -18,6 +18,19 @@ URL = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8050"
 OUT = Path(sys.argv[2] if len(sys.argv) > 2 else "reports/shots")
 OUT.mkdir(parents=True, exist_ok=True)
 results: list[tuple[str, bool, str]] = []
+INFLIGHT: dict = {}
+
+
+def track(page):
+    st = INFLIGHT.setdefault(id(page), {"n": 0})
+    is_cb = lambda r: "_dash-update-component" in r.url
+    def inc(r):
+        if is_cb(r): st["n"] += 1
+    def dec(r):
+        if is_cb(r): st["n"] = max(0, st["n"] - 1)
+    page.on("request", inc)
+    page.on("requestfinished", dec)
+    page.on("requestfailed", dec)
 
 
 def check(name, cond, info=""):
@@ -25,10 +38,28 @@ def check(name, cond, info=""):
     print(("PASS " if cond else "FAIL ") + name + (f" — {info}" if info else ""), flush=True)
 
 
-def wait_idle(page, timeout=20000):
+def wait_idle(page, timeout=30000):
+    # tunggu sampai tidak ada callback Dash yang berjalan selama 700 ms berturut-turut
+    inflight = INFLIGHT.setdefault(id(page), {"n": 0})
+    deadline = time.time() + timeout / 1000
+    quiet_since = None
+    page.wait_for_timeout(150)
+    while time.time() < deadline:
+        if inflight["n"] == 0:
+            quiet_since = quiet_since or time.time()
+            if time.time() - quiet_since >= 0.7:
+                break
+        else:
+            quiet_since = None
+        page.wait_for_timeout(100)
     page.wait_for_function(
         "() => !document.querySelector('[data-dash-is-loading=\"true\"]')", timeout=timeout)
-    page.wait_for_timeout(900)
+    # KPI yang tampil harus sama dengan nilai final untuk pembaca layar (animasi selesai)
+    page.wait_for_function("""() => [1,2,3,4].every(i => {
+        const sr = (document.getElementById('kpi'+i+'-sr')||{}).textContent||'';
+        const n = (document.getElementById('kpi'+i+'-num')||{}).textContent||'';
+        return sr.startsWith('Tidak') || sr.includes('tidak tersedia') || (n && sr.includes(n)); })""", timeout=timeout)
+    page.wait_for_timeout(300)
 
 
 def state(page):
@@ -51,6 +82,7 @@ def run():
         browser = pw.chromium.launch(channel="chrome", headless=True)
         ctx = browser.new_context(viewport={"width": 1440, "height": 900}, device_scale_factor=2)
         page = ctx.new_page()
+        track(page)
         errors = []
         page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
         page.on("pageerror", lambda e: errors.append(str(e)))
@@ -87,6 +119,10 @@ def run():
         check("kosong -> pesan + tombol", se["empty"] is False and se["count"] == "0/17", se["count"])
         page.screenshot(path=str(OUT / "desktop_empty.png"))
         page.click("#btn-empty-all")
+        try:
+            page.wait_for_function("document.getElementById('sector-count').textContent === '17/17'", timeout=30000)
+        except Exception:
+            pass
         wait_idle(page)
         check("pulihkan semua sektor", state(page)["count"] == "17/17")
         page.click("#btn-none")
@@ -167,6 +203,7 @@ def run():
         mctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=3,
                                    is_mobile=True, has_touch=True, reduced_motion="reduce")
         m = mctx.new_page()
+        track(m)
         merr = []
         m.on("pageerror", lambda e: merr.append(str(e)))
         m.goto(URL, wait_until="networkidle", timeout=90000)

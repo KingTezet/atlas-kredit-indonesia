@@ -109,7 +109,7 @@ def g1_trend(p: Panel, sectors, start, end, metric, reduce_motion=False) -> dict
     # label langsung pada titik akhir
     fig.add_annotation(x=xs[-1] if ys[-1] is not None else fmt.month_short(m1),
                        y=_scale(metric, v1), text=fmt_metric(metric, v1, 2).replace("Rp", "Rp "),
-                       showarrow=False, xanchor="right", yanchor="bottom", yshift=8,
+                       showarrow=False, xanchor="right", yanchor="top", yshift=-10, xshift=-4,
                        font=dict(size=12, color=INK))
     ylab = "Rasio NPL/NPF (%)" if metric == "ratio" else f"{name} (Rp triliun)"
     n = len(xs)

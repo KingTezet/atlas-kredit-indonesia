@@ -1,6 +1,6 @@
 """Atlas Kredit Indonesia — dashboard Plotly Dash.
 
-WSGI: app:server  (gunicorn --bind 0.0.0.0:$PORT app:server)
+WSGI: app:server  (gunicorn --bind 0.0.0.0:$PORT app:server); `app` juga menunjuk Flask server.
 """
 from __future__ import annotations
 
@@ -28,11 +28,12 @@ REPO_URL = os.environ.get("ATLAS_REPO_URL", "https://github.com/KingTezet/atlas-
 REPORT_URL = os.environ.get(
     "ATLAS_REPORT_URL", f"{REPO_URL}/raw/main/reports/Laporan_Teknis_Atlas_Kredit.pdf")
 
-app = Dash(__name__, title="Atlas Kredit Indonesia", update_title=None,
+dash_app = Dash(__name__, title="Atlas Kredit Indonesia", update_title=None,
            meta_tags=[{"name": "viewport", "content": "width=device-width, initial-scale=1"},
                       {"name": "description", "content": "Kredit dan pembiayaan bermasalah bank umum "
                        "menurut lapangan usaha, Januari 2022–Desember 2024. Data OJK."}])
-server = app.server
+server = dash_app.server
+app = server  # WSGI Flask; gunicorn app:server dan deteksi Flask Vercel
 
 MONTH_OPTS = [{"label": fmt.month_short(m), "value": m} for m in MONTHS]
 SECTOR_OPTS = [{"label": P.names[s], "value": s} for s in P.sectors]
@@ -254,7 +255,7 @@ main = html.Main(className="main", id="main", children=[
     ]),
 ])
 
-app.layout = html.Div(className="shell", children=[
+dash_app.layout = html.Div(className="shell", children=[
     html.A("Lewati ke konten", href="#main", className="skip"),
     dcc.Store(id="motion", data={"reduce": False}),
     dcc.Store(id="kpi-store"),
@@ -264,7 +265,7 @@ app.layout = html.Div(className="shell", children=[
 
 
 # ------------------------------------------------------------------ callbacks
-@app.callback(Output("sectors", "options"), Input("sector-search", "value"))
+@dash_app.callback(Output("sectors", "options"), Input("sector-search", "value"))
 def filter_sector_options(q):
     if not q:
         return SECTOR_OPTS
@@ -272,7 +273,7 @@ def filter_sector_options(q):
     return [o for o in SECTOR_OPTS if q in o["label"].lower() or q in P.short[o["value"]].lower()]
 
 
-@app.callback(
+@dash_app.callback(
     Output("sectors", "value"), Output("m-from", "value"), Output("m-to", "value"),
     Output("metric", "value"), Output("sector-search", "value"),
     Input("btn-all", "n_clicks"), Input("btn-none", "n_clicks"), Input("btn-empty-all", "n_clicks"),
@@ -337,7 +338,7 @@ def audit_rows(sectors, start, end, metric):
     return out.to_dict("records"), cols, [c for c in order if c not in ("Bulan", "Sektor", "Sumber (edisi · sel kredit/NPL)")]
 
 
-@app.callback(
+@dash_app.callback(
     Output("kpi-store", "data"),
     *[Output(f"kpi{i}-sr", "children") for i in range(1, 5)],
     *[Output(f"kpi{i}-foot", "children") for i in range(1, 5)],
@@ -450,12 +451,12 @@ def update(m_from, m_to, sectors, metric, motion):
             adata, acols, num_cols(anum), True, note, scope, count, live)
 
 
-app.clientside_callback(
+dash_app.clientside_callback(
     "function(_){var r=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;"
     "return {reduce: !!r};}",
     Output("motion", "data"), Input("kpi-anim", "id"))
 
-app.clientside_callback(
+dash_app.clientside_callback(
     "function(d){ if(window.atlasAnimate){ window.atlasAnimate(d); } return window.dash_clientside.no_update; }",
     Output("kpi-anim", "data"), Input("kpi-store", "data"))
 
@@ -467,4 +468,4 @@ def healthz():
 
 
 if __name__ == "__main__":
-    app.run(debug=os.environ.get("DASH_DEBUG") == "1", port=int(os.environ.get("PORT", 8050)))
+    dash_app.run(debug=os.environ.get("DASH_DEBUG") == "1", port=int(os.environ.get("PORT", 8050)))

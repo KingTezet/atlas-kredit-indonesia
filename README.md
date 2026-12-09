@@ -2,7 +2,7 @@
 
 Dashboard publik untuk menelusuri kredit/pembiayaan dan kredit bermasalah (*non-performing loan*, NPL / *non-performing financing*, NPF) bank umum menurut lapangan usaha, Januari 2022–Desember 2024. Proyek kelompok mata kuliah Visualisasi Data dan Informasi, Universitas Sebelas April. Tema: **Perbankan**.
 
-- Dashboard: __APP_URL__
+- Dashboard: https://atlas-kredit-indonesia.vercel.app
 - Repositori: https://github.com/KingTezet/atlas-kredit-indonesia
 - Laporan teknis (PDF): [reports/Laporan_Teknis_Atlas_Kredit.pdf](reports/Laporan_Teknis_Atlas_Kredit.pdf)
 
@@ -72,4 +72,13 @@ Angka acuan (uji otomatis): Pertanian, perburuan dan kehutanan, Des 2024: rasio 
 
 ## Deployment
 
-__DEPLOY_NOTES__
+Produksi: **Vercel** (paket Hobby, tanpa biaya), layanan Python/Flask terdeteksi otomatis dari `app.py`
+(`app` = server Flask milik Dash; lihat `vercel.json`, `pyproject.toml`, `uv.lock`). Repo GitHub terhubung, sehingga
+setiap push ke `main` membangun ulang produksi. Runtime Vercel memakai Python 3.12; kode diuji pada 3.11 dan 3.12.
+
+Alternatif Render (Web Service gratis, Blueprint `render.yaml`):
+build `pip install -r requirements.txt`, start `gunicorn --bind 0.0.0.0:$PORT app:server`, health check `/healthz`.
+
+Halaman produksi membaca `data/atlas.sqlite` secara read-only dan tidak menghubungi OJK saat dibuka.
+
+Bukti uji: lihat bagian *Verifikasi rilis* di bawah.
