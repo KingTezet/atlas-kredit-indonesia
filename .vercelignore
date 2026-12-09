@@ -1,0 +1,6 @@
+.venv
+data/raw
+reports
+tests
+scripts
+references
